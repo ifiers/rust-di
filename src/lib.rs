@@ -49,6 +49,9 @@ pub trait Provide<T: ?Sized> {
 ///
 /// 인스턴스는 선언한 모듈 안에서 구조체 식으로 만든다. 빠진 필드는 컴파일 오류다.
 ///
+/// 구조체와 필드에 붙인 속성은 구조체에만 옮겨지고 `Provide` 구현에는 붙지 않는다. 그래서 필드에
+/// `#[cfg(..)]`를 붙이면 꺼진 빌드가 컴파일되지 않는다(E0609). 컨테이너 선언을 통째로 나눈다.
+///
 /// ```
 /// use std::sync::Arc;
 ///
@@ -105,6 +108,14 @@ pub trait Provide<T: ?Sized> {
 ///
 /// ```compile_fail,E0119
 /// di::container! { struct Container { port: u16, admin_port: u16 } }
+/// ```
+///
+/// 인스턴스를 빠뜨림(E0063):
+///
+/// ```compile_fail,E0063
+/// di::container! { struct Container { port: u16, name: String } }
+///
+/// let container = Container { port: std::sync::Arc::new(1) };
 /// ```
 ///
 /// 선언한 모듈 밖에서 필드에 접근(E0616). 컨테이너 타입이 보이는 곳에서는 `Provide`로 꺼낼 수 있으므로,

@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-One-line check: crate version, cargo fmt --check, cargo clippy -D warnings, cargo test.
+One-line check: crate version, cargo fmt --check, cargo clippy -D warnings, cargo test,
+and the doc tests once more with compile_fail error codes checked.
 
 .DESCRIPTION
 Runs, in order, stopping at the first failure:
@@ -8,6 +9,9 @@ Runs, in order, stopping at the first failure:
   cargo fmt -- --check
   cargo clippy --locked --all-targets -- -D warnings
   cargo test --locked
+  cargo test --locked --doc   (with RUSTC_BOOTSTRAP=1)
+Stable rustdoc ignores the code in compile_fail,E0277. The last step sets
+RUSTC_BOOTSTRAP=1, for that step only, so a doc test failing for another reason is caught.
 Cargo.lock must be current: a dependency change without the updated lock fails here.
 The architecture test (tests/architecture.rs) runs as part of cargo test.
 Exit code is the failing step's exit code, 0 when all pass.
@@ -46,8 +50,18 @@ try {
             exit $LASTEXITCODE
         }
     }
+
+    Write-Host '==> cargo test --locked --doc (RUSTC_BOOTSTRAP=1)'
+    $bootstrap = $env:RUSTC_BOOTSTRAP
+    $env:RUSTC_BOOTSTRAP = '1'
+    & cargo test --locked --doc
+    $env:RUSTC_BOOTSTRAP = $bootstrap
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "check: FAILED at: compile_fail error codes (exit $LASTEXITCODE)"
+        exit $LASTEXITCODE
+    }
 } finally {
     Pop-Location
 }
-Write-Host 'check: all passed (version, fmt, clippy -D warnings, test)'
+Write-Host 'check: all passed (version, fmt, clippy -D warnings, test, compile_fail codes)'
 exit 0

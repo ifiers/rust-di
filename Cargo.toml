@@ -4,6 +4,7 @@ description = "컴파일 시점 DI: 싱글턴 컨테이너를 선언하는 conta
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
+license = "MIT OR Apache-2.0"
 publish = false
 
 # 응용 계층의 공유 커널이라는 표시. tests/architecture.rs가 본다.

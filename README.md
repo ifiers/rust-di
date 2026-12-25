@@ -145,3 +145,14 @@ pwsh scripts/check.ps1
 ```
 
 버전 검사 → `cargo fmt --check` → `cargo clippy -D warnings` → `cargo test`(문서 시험과 이 README의 예 포함) → 문서 시험 한 번 더(컴파일 실패의 오류 코드 비교)를 차례로 돌리고, 모두 통과하면 끝 코드 0이다. 설계 결정은 [docs/adr/](docs/adr/README.md)에 있다.
+
+## 라이선스
+
+다음 둘 가운데 원하는 것을 골라 쓴다.
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) 또는 <http://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) 또는 <http://opensource.org/licenses/MIT>)
+
+### 기여
+
+따로 밝히지 않는 한, Apache-2.0 라이선스의 정의에 따라 이 저장소에 넣어 달라고 일부러 제출한 기여는 다른 조건 없이 위와 같이 두 라이선스로 배포한다.

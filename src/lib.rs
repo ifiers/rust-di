@@ -49,8 +49,9 @@ pub trait Provide<T: ?Sized> {
 ///
 /// 인스턴스는 선언한 모듈 안에서 구조체 식으로 만든다. 빠진 필드는 컴파일 오류다.
 ///
-/// 구조체와 필드에 붙인 속성은 구조체에만 옮겨지고 `Provide` 구현에는 붙지 않는다. 그래서 필드에
-/// `#[cfg(..)]`를 붙이면 꺼진 빌드가 컴파일되지 않는다(E0609). 컨테이너 선언을 통째로 나눈다.
+/// 구조체와 필드에 붙인 속성은 구조체에 그대로 옮겨지고, `#[cfg(..)]`는 `Provide` 구현에도 걸린다.
+/// `#[cfg_attr(.., cfg(..))]`로 감싸거나 다른 매크로가 `$meta:meta`로 받아 넘긴 조건은 구현에 걸리지
+/// 않는다. `#[cfg(..)]`로 바로 적고, 넘기는 매크로는 속성을 `tt`로 받는다.
 ///
 /// ```
 /// use std::sync::Arc;
@@ -133,24 +134,73 @@ pub trait Provide<T: ?Sized> {
 #[macro_export]
 macro_rules! container {
     (
-        $(#[$meta:meta])*
+        $(#[$($meta:tt)*])*
         $vis:vis struct $name:ident {
-            $( $(#[$field_meta:meta])* $field:ident : $service:ty ),* $(,)?
+            $( $(#[$($field_meta:tt)*])* $field:ident : $service:ty ),* $(,)?
         }
     ) => {
-        $(#[$meta])*
+        $(#[$($meta)*])*
         $vis struct $name {
-            $( $(#[$field_meta])* $field: ::std::sync::Arc<$service>, )*
+            $( $(#[$($field_meta)*])* $field: $crate::__private::Arc<$service>, )*
         }
 
-        $(
-            impl $crate::Provide<$service> for $name {
-                fn provide(&self) -> ::std::sync::Arc<$service> {
-                    ::std::sync::Arc::clone(&self.$field)
-                }
-            }
-        )*
+        $crate::__provide_fields! {
+            [$(#[$($meta)*])*] $name
+            $( [$(#[$($field_meta)*])*] $field: ($service) )*
+        }
     };
+}
+
+/// 필드마다 구조체의 속성과 필드의 속성을 이어 [`__provide!`]에 넘긴다. 직접 쓰지 않는다.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __provide_fields {
+    ($metas:tt $name:ident $( $field_metas:tt $field:ident: $service:tt )*) => {
+        $( $crate::__provide! { [] $metas $field_metas $name $field $service } )*
+    };
+}
+
+/// 속성에서 `#[cfg(..)]`만 골라 `Provide` 구현에 붙인다. 직접 쓰지 않는다.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __provide {
+    // 끝: 모은 cfg를 붙여 펼친다
+    ([$($cfg:tt)*] [] [] $name:ident $field:ident ($service:ty)) => {
+        $($cfg)*
+        impl $crate::Provide<$service> for $name {
+            fn provide(&self) -> $crate::__private::Arc<$service> {
+                $crate::__private::Arc::clone(&self.$field)
+            }
+        }
+    };
+    // 구조체의 속성을 다 읽었으면 필드의 속성으로
+    ($cfgs:tt [] $metas:tt $($item:tt)*) => {
+        $crate::__provide! { $cfgs $metas [] $($item)* }
+    };
+    ([$($cfg:tt)*] [#[cfg $args:tt] $($rest:tt)*] $($item:tt)*) => {
+        $crate::__provide! { [$($cfg)* #[cfg $args]] [$($rest)*] $($item)* }
+    };
+    // 문서 주석은 여덟 줄씩 버린다: 한 줄씩이면 긴 문서가 재귀 한도에 걸린다
+    (
+        $cfgs:tt
+        [
+            #[doc = $_1:tt] #[doc = $_2:tt] #[doc = $_3:tt] #[doc = $_4:tt]
+            #[doc = $_5:tt] #[doc = $_6:tt] #[doc = $_7:tt] #[doc = $_8:tt]
+            $($rest:tt)*
+        ]
+        $($item:tt)*
+    ) => {
+        $crate::__provide! { $cfgs [$($rest)*] $($item)* }
+    };
+    ($cfgs:tt [#[$($other:tt)*] $($rest:tt)*] $($item:tt)*) => {
+        $crate::__provide! { $cfgs [$($rest)*] $($item)* }
+    };
+}
+
+/// 매크로가 펼친 코드가 쓰는 경로. `no_std` crate에는 `::std`가 없어 이 crate를 거친다. 직접 쓰지 않는다.
+#[doc(hidden)]
+pub mod __private {
+    pub use std::sync::Arc;
 }
 
 /// README의 예를 문서 시험으로 컴파일하고 돌린다.

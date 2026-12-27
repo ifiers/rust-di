@@ -192,6 +192,17 @@ macro_rules! __provide {
     ) => {
         $crate::__provide! { $cfgs [$($rest)*] $($item)* }
     };
+    // 다른 매크로가 `$meta:meta`로 넘긴 속성은 토큰 하나로 온다. `cfg(..)`는 토큰 둘이라 여기 걸리지 않는다
+    (
+        $cfgs:tt
+        [
+            #[$_1:tt] #[$_2:tt] #[$_3:tt] #[$_4:tt] #[$_5:tt] #[$_6:tt] #[$_7:tt] #[$_8:tt]
+            $($rest:tt)*
+        ]
+        $($item:tt)*
+    ) => {
+        $crate::__provide! { $cfgs [$($rest)*] $($item)* }
+    };
     ($cfgs:tt [#[$($other:tt)*] $($rest:tt)*] $($item:tt)*) => {
         $crate::__provide! { $cfgs [$($rest)*] $($item)* }
     };

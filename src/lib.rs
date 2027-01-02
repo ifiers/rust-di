@@ -176,7 +176,7 @@ macro_rules! __provide {
         $($kept)*
         impl $crate::Provide<$service> for $name {
             fn provide(&self) -> $crate::__private::Arc<$service> {
-                $crate::__private::Arc::clone(&self.$field)
+                $crate::__private::Clone::clone(&self.$field)
             }
         }
     };
@@ -222,10 +222,11 @@ macro_rules! __provide {
     };
 }
 
-/// 매크로가 펼친 코드가 쓰는 경로. `no_std` crate에는 `::std`가 없어 이 crate를 거친다. 직접 쓰지 않는다.
+/// 매크로가 펼친 코드가 쓰는 경로. `no_std` crate에는 `::std`가 없고 prelude가 없는 모듈에는 `Clone`이 없어
+/// 이 crate를 거친다. 직접 쓰지 않는다.
 #[doc(hidden)]
 pub mod __private {
-    pub use std::sync::Arc;
+    pub use std::{clone::Clone, sync::Arc};
 }
 
 /// README의 예를 문서 시험으로 컴파일하고 돌린다.

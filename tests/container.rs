@@ -1,6 +1,7 @@
 //! `container!`가 펼친 컨테이너의 동작. 컴파일되지 않아야 하는 것은 `container!`의 문서 시험이 본다.
 //!
-//! 매크로가 부르는 쪽의 `use`에 기대지 않는지도 보려고 `composition` 모듈은 아무것도 들여오지 않는다.
+//! 매크로가 부르는 쪽의 `use`에 기대지 않는지도 보려고 `composition` 모듈은 아무것도 들여오지 않고,
+//! `without_prelude` 모듈은 prelude까지 뺀다.
 
 use std::sync::Arc;
 
@@ -41,6 +42,21 @@ mod composition {
     }
 }
 
+#[no_implicit_prelude]
+mod without_prelude {
+    ::di::container! {
+        pub(crate) struct Container {
+            counter: super::Counter,
+        }
+    }
+
+    impl Container {
+        pub(crate) fn new(counter: ::std::sync::Arc<super::Counter>) -> Self {
+            Self { counter }
+        }
+    }
+}
+
 use composition::Container;
 
 #[test]
@@ -75,4 +91,14 @@ fn a_cloned_container_shares_the_same_instances() {
     let cloned: Arc<Counter> = container.clone().provide();
 
     assert!(Arc::ptr_eq(&original, &cloned));
+}
+
+#[test]
+fn a_container_declared_without_the_prelude_provides_its_instance() {
+    let counter = Arc::new(Counter(5));
+    let container = without_prelude::Container::new(Arc::clone(&counter));
+
+    let provided: Arc<Counter> = container.provide();
+
+    assert!(Arc::ptr_eq(&provided, &counter));
 }

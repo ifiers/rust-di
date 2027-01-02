@@ -132,7 +132,7 @@ bye
 - 태그는 `v<MAJOR>.<MINOR>.<PATCH>`다. main에 병합한 뒤에만 달고, 단 태그는 옮기거나 지우지 않는다. 틀렸으면 다음 버전을 낸다.
 - 바뀐 것은 [CHANGELOG](CHANGELOG.md)에 적고, 깨는 변경에는 옮기는 법을 적는다.
 
-내는 순서: `Cargo.toml`의 `version`을 올리고(`cargo check`로 `Cargo.lock`도 맞춰 함께 커밋) CHANGELOG를 쓴 PR을 병합 → main에서 `scripts/check.ps1 -Tag v<버전>` 통과 → 그 태그를 달고 push.
+내는 순서: `Cargo.toml`의 `version`을 올리고(`cargo check`로 `Cargo.lock`도 맞춰 함께 커밋) CHANGELOG를 쓴 PR을 병합 → 로컬 main에서 `git pull --ff-only`로 병합 커밋을 받음(검사는 태그와 버전만 비교하므로 뒤처진 main에서도 통과한다) → 거기서 `scripts/check.ps1 -Tag v<버전>` 통과 → 그 커밋에 태그를 달고 push.
 
 ## 개발
 

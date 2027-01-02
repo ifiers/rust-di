@@ -126,7 +126,7 @@ bye
 ## 버전 규칙
 
 - [Cargo SemVer 호환 지침](https://doc.rust-lang.org/cargo/reference/semver.html)을 따른다. 1.0 전에는 깨는 변경이 MINOR, 나머지가 PATCH다.
-- 공개된 이름과 시그니처뿐 아니라 `container!`의 문법과 펼친 결과(비공개 `Arc<T>` 필드, 필드마다 `Provide` 구현, 구조체와 필드의 `#[cfg(..)]`는 구현에도 걸림)도 계약으로 본다. `container!`는 `no_std` crate에서도 펼쳐지지만, `di` 자신은 표준 라이브러리가 있는 타깃에서만 빌드된다.
+- 공개된 이름과 시그니처뿐 아니라 `container!`의 문법과 펼친 결과(비공개 `Arc<T>` 필드, 필드마다 `Provide` 구현, 구조체와 필드에 바로 적은 `#[cfg(..)]`와 `#[allow(..)]`, `#[expect(..)]`는 구현에도 걸림)도 계약으로 본다. 구현에 걸리지 않는 경우는 [CHANGELOG](CHANGELOG.md)의 알려진 문제에 있다. `container!`는 `no_std` crate에서도 펼쳐지지만, `di` 자신은 표준 라이브러리가 있는 타깃에서만 빌드된다.
 - `#[doc(hidden)]`인 `__` 이름은 `container!`가 펼친 코드만 쓰는 것이라 계약이 아니다. 직접 쓰지 않는다.
 - `rust-version`이나 `[dependencies]`를 바꾸면 새 버전을 낸다.
 - 태그는 `v<MAJOR>.<MINOR>.<PATCH>`다. main에 병합한 뒤에만 달고, 단 태그는 옮기거나 지우지 않는다. 틀렸으면 다음 버전을 낸다.

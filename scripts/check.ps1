@@ -39,6 +39,7 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
+$bootstrap = $env:RUSTC_BOOTSTRAP
 Push-Location $root
 try {
     foreach ($step in $steps) {
@@ -52,15 +53,15 @@ try {
     }
 
     Write-Host '==> cargo test --locked --doc (RUSTC_BOOTSTRAP=1)'
-    $bootstrap = $env:RUSTC_BOOTSTRAP
     $env:RUSTC_BOOTSTRAP = '1'
     & cargo test --locked --doc
-    $env:RUSTC_BOOTSTRAP = $bootstrap
     if ($LASTEXITCODE -ne 0) {
         Write-Host "check: FAILED at: compile_fail error codes (exit $LASTEXITCODE)"
         exit $LASTEXITCODE
     }
 } finally {
+    # In finally, so that Ctrl+C in an open session restores it too.
+    $env:RUSTC_BOOTSTRAP = $bootstrap
     Pop-Location
 }
 Write-Host 'check: all passed (version, fmt, clippy -D warnings, test, compile_fail codes)'

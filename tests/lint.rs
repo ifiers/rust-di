@@ -34,6 +34,35 @@ di::container! {
     }
 }
 
+// 컨테이너나 필드를 `#[deprecated]`로 두면 펼친 구현도 그것을 쓰므로 `allow`를 함께 적는다.
+di::container! {
+    #[deprecated]
+    #[allow(deprecated)]
+    struct DeprecatedContainer {
+        port: u16,
+    }
+}
+
+di::container! {
+    struct DeprecatedField {
+        #[deprecated]
+        #[allow(deprecated)]
+        port: u16,
+    }
+}
+
+#[test]
+#[allow(deprecated)]
+fn a_deprecated_container_or_field_is_provided_when_the_lint_is_allowed() {
+    let container = DeprecatedContainer { port: Arc::new(1) };
+    let field = DeprecatedField { port: Arc::new(2) };
+
+    let from_container: Arc<u16> = container.provide();
+    let from_field: Arc<u16> = field.provide();
+
+    assert_eq!((*from_container, *from_field), (1, 2));
+}
+
 #[test]
 #[allow(deprecated)]
 fn a_deprecated_service_is_provided_when_the_lint_is_allowed() {

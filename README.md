@@ -112,7 +112,7 @@ bye
 
 `Provide`는 조립 지점과, 조립 지점에서 펼쳐지는 매크로를 위한 공개 API다. 처리기와 어댑터는 필요한 포트를 생성자로 받고, `Provide`나 컨테이너를 받지 않는다(서비스 로케이터 금지). 받으면 무엇에 기대는지가 시그니처에서 사라지고, 단위 시험에도 컨테이너가 필요해진다.
 
-필드는 비공개라 선언한 모듈 밖에서 읽거나 만들 수 없다. 그러나 컨테이너 타입이 보이는 곳에서는 `Provide`로 꺼낼 수 있다. 꺼내기까지 막으려면 컨테이너를 조립 모듈 밖에 공개하지 않는다.
+필드는 비공개라 선언한 모듈과 그 하위 모듈에서만 읽고 만들 수 있다. crate 루트에 선언하면 모든 모듈이 하위 모듈이라 막히는 곳이 없으므로, 막으려면 `mod composition` 같은 조립 모듈을 따로 두고 거기에 선언한다. 그래도 컨테이너 타입이 보이는 곳에서는 `Provide`로 꺼낼 수 있다. 꺼내기까지 막으려면 컨테이너를 조립 모듈 밖에 공개하지 않는다.
 
 다른 crate의 매크로가 컨테이너에서 꺼내려면 `di::Provide<T>`를 요구하면 된다.
 
@@ -126,13 +126,13 @@ bye
 ## 버전 규칙
 
 - [Cargo SemVer 호환 지침](https://doc.rust-lang.org/cargo/reference/semver.html)을 따른다. 1.0 전에는 깨는 변경이 MINOR, 나머지가 PATCH다.
-- 공개된 이름과 시그니처뿐 아니라 `container!`의 문법과 펼친 결과(비공개 `Arc<T>` 필드, 필드마다 `Provide` 구현, 구조체와 필드의 `#[cfg(..)]`는 구현에도 걸림)도 계약으로 본다. `container!`는 `no_std` crate에서도 펼쳐지지만, `di` 자신은 표준 라이브러리가 있는 타깃에서만 빌드된다.
+- 공개된 이름과 시그니처뿐 아니라 `container!`의 문법과 펼친 결과(비공개 `Arc<T>` 필드, 필드마다 `Provide` 구현, 구조체와 필드에 붙인 속성은 그 자리에 그대로 옮겨짐, 그 가운데 바로 적은 `#[cfg(..)]`와 `#[allow(..)]`, `#[expect(..)]`는 구현에도 걸림, 구현에서 `expect`는 `allow`로 바뀜)도 계약으로 본다. 구현에 걸리지 않는 경우는 [CHANGELOG](CHANGELOG.md)의 알려진 문제에 있다. `container!`는 `no_std` crate와 prelude가 없는 모듈에서도 펼쳐지지만, `di` 자신은 표준 라이브러리가 있는 타깃에서만 빌드된다.
 - `#[doc(hidden)]`인 `__` 이름은 `container!`가 펼친 코드만 쓰는 것이라 계약이 아니다. 직접 쓰지 않는다.
 - `rust-version`이나 `[dependencies]`를 바꾸면 새 버전을 낸다.
 - 태그는 `v<MAJOR>.<MINOR>.<PATCH>`다. main에 병합한 뒤에만 달고, 단 태그는 옮기거나 지우지 않는다. 틀렸으면 다음 버전을 낸다.
 - 바뀐 것은 [CHANGELOG](CHANGELOG.md)에 적고, 깨는 변경에는 옮기는 법을 적는다.
 
-내는 순서: `Cargo.toml`의 `version`을 올리고(`cargo check`로 `Cargo.lock`도 맞춰 함께 커밋) CHANGELOG를 쓴 PR을 병합 → main에서 `scripts/check.ps1 -Tag v<버전>` 통과 → 그 태그를 달고 push.
+내는 순서: `Cargo.toml`의 `version`을 올리고(`cargo check`로 `Cargo.lock`도 맞춰 함께 커밋) CHANGELOG를 쓴 PR을 병합 → 로컬 main에서 `git pull --ff-only`로 병합 커밋을 받음(검사는 태그와 버전만 비교하므로 뒤처진 main에서도 통과한다) → 거기서 `scripts/check.ps1 -Tag v<버전>` 통과 → 그 커밋에 태그를 달고 push.
 
 ## 개발
 

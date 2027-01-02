@@ -24,12 +24,10 @@
 //! }
 //!
 //! impl Greeter {
-//!     // 이렇게 쓴다: 필요한 포트가 시그니처에 보인다.
+//!     // 필요한 포트가 시그니처에 보인다.
 //!     fn new(clock: Arc<dyn Clock>) -> Self {
 //!         Self { clock }
 //!     }
-//!
-//!     // 이렇게 쓰지 않는다: fn new(container: &impl di::Provide<dyn Clock>) -> Self
 //! }
 //! ```
 
@@ -47,13 +45,17 @@ pub trait Provide<T: ?Sized> {
 /// 싱글턴 컨테이너 구조체를 선언한다. `필드: 타입`마다 비공개 필드 `Arc<타입>`과
 /// [`Provide<타입>`](Provide) 구현을 펼친다.
 ///
-/// 인스턴스는 선언한 모듈 안에서 구조체 식으로 만든다. 빠진 필드는 컴파일 오류다.
+/// 인스턴스는 선언한 모듈이나 그 하위 모듈에서 구조체 식으로 만든다. 빠진 필드는 컴파일 오류다.
 ///
-/// 구조체와 필드에 붙인 속성은 구조체에 그대로 옮겨진다. `Provide` 구현에는 `#[cfg(..)]`만 걸리고,
-/// 매크로가 `cfg`라는 토큰을 볼 수 있어야 한다. 그래서 다음 둘은 구현에 걸리지 않는다.
+/// 구조체와 필드에 붙인 속성은 구조체에 그대로 옮겨진다. `Provide` 구현에는 `#[cfg(..)]`와 `#[allow(..)]`,
+/// `#[expect(..)]`만 걸리고(`expect`는 `allow`로 바뀐다), 매크로가 그 이름의 토큰을 볼 수 있어야 한다.
+/// 그래서 다음 둘은 구현에 걸리지 않는다.
 ///
-/// - `#[cfg_attr(.., cfg(..))]`로 감싼 조건: `#[cfg(..)]`로 바로 적는다.
-/// - 다른 매크로가 `meta`나 `path` 같은 조각에 담아 넘긴 조건: 넘기는 매크로가 속성을 `tt`로 받는다.
+/// - `#[cfg_attr(.., cfg(..))]`처럼 `cfg_attr`로 감싼 속성: `#[cfg(..)]`처럼 바로 적는다.
+/// - 다른 매크로가 `meta`나 `path` 같은 조각에 담아 넘긴 속성: 넘기는 매크로가 속성을 `tt`로 받는다.
+///
+/// 구조체나 필드에 `#[deprecated]`를 붙이면 펼친 구현도 그것을 쓰는 코드라 `deprecated` 경고가 난다.
+/// 같은 자리에 `#[allow(deprecated)]`를 함께 적는다.
 ///
 /// 속성은 재귀로 훑는다. 구조체와 한 필드의 속성을 합쳐 문서 약 1,000줄이나 다른 속성 약 120개를
 /// 넘으면 기본 재귀 한도(128)에 걸린다. 쓰는 crate에서 `#![recursion_limit = "256"]`처럼 한도를 올린다.
@@ -124,7 +126,8 @@ pub trait Provide<T: ?Sized> {
 /// let container = Container { port: std::sync::Arc::new(1) };
 /// ```
 ///
-/// 선언한 모듈 밖에서 필드에 접근(E0616). 컨테이너 타입이 보이는 곳에서는 `Provide`로 꺼낼 수 있으므로,
+/// 선언한 모듈과 그 하위 모듈 밖에서 필드에 접근(E0616). crate 루트에 선언하면 모든 모듈이 하위 모듈이라
+/// 막히지 않으므로, 조립 모듈을 따로 두고 거기에 선언한다. 컨테이너 타입이 보이는 곳에서는 `Provide`로 꺼낼 수 있으므로,
 /// 꺼내기까지 막으려면 컨테이너를 조립 모듈 밖에 공개하지 않는다:
 ///
 /// ```compile_fail,E0616
@@ -165,29 +168,36 @@ macro_rules! __provide_fields {
     };
 }
 
-/// 속성에서 `#[cfg(..)]`만 골라 `Provide` 구현에 붙인다. 직접 쓰지 않는다.
+/// 속성에서 `#[cfg(..)]`, `#[allow(..)]`, `#[expect(..)]`만 골라 `Provide` 구현에 붙인다. 직접 쓰지 않는다.
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __provide {
-    // 끝: 모은 cfg를 붙여 펼친다
-    ([$($cfg:tt)*] [] [] $name:ident $field:ident ($service:ty)) => {
-        $($cfg)*
+    // 끝: 모은 속성을 붙여 펼친다
+    ([$($kept:tt)*] [] [] $name:ident $field:ident ($service:ty)) => {
+        $($kept)*
         impl $crate::Provide<$service> for $name {
             fn provide(&self) -> $crate::__private::Arc<$service> {
-                $crate::__private::Arc::clone(&self.$field)
+                $crate::__private::Clone::clone(&self.$field)
             }
         }
     };
     // 구조체의 속성을 다 읽었으면 필드의 속성으로
-    ($cfgs:tt [] $metas:tt $($item:tt)*) => {
-        $crate::__provide! { $cfgs $metas [] $($item)* }
+    ($kept:tt [] $metas:tt $($item:tt)*) => {
+        $crate::__provide! { $kept $metas [] $($item)* }
     };
-    ([$($cfg:tt)*] [#[cfg $args:tt] $($rest:tt)*] $($item:tt)*) => {
-        $crate::__provide! { [$($cfg)* #[cfg $args]] [$($rest)*] $($item)* }
+    ([$($kept:tt)*] [#[cfg $args:tt] $($rest:tt)*] $($item:tt)*) => {
+        $crate::__provide! { [$($kept)* #[cfg $args]] [$($rest)*] $($item)* }
+    };
+    ([$($kept:tt)*] [#[allow $args:tt] $($rest:tt)*] $($item:tt)*) => {
+        $crate::__provide! { [$($kept)* #[allow $args]] [$($rest)*] $($item)* }
+    };
+    // 기대한 lint가 구현에서는 나지 않을 수 있어 `allow`로 바꾼다
+    ([$($kept:tt)*] [#[expect $args:tt] $($rest:tt)*] $($item:tt)*) => {
+        $crate::__provide! { [$($kept)* #[allow $args]] [$($rest)*] $($item)* }
     };
     // 문서 주석은 여덟 줄씩 버린다: 한 줄씩이면 긴 문서가 재귀 한도에 걸린다
     (
-        $cfgs:tt
+        $kept:tt
         [
             #[doc = $_1:tt] #[doc = $_2:tt] #[doc = $_3:tt] #[doc = $_4:tt]
             #[doc = $_5:tt] #[doc = $_6:tt] #[doc = $_7:tt] #[doc = $_8:tt]
@@ -195,28 +205,29 @@ macro_rules! __provide {
         ]
         $($item:tt)*
     ) => {
-        $crate::__provide! { $cfgs [$($rest)*] $($item)* }
+        $crate::__provide! { $kept [$($rest)*] $($item)* }
     };
-    // 다른 매크로가 `$meta:meta`로 넘긴 속성은 토큰 하나로 온다. `cfg(..)`는 토큰 둘이라 여기 걸리지 않는다
+    // 다른 매크로가 `$meta:meta`로 넘긴 속성은 토큰 하나로 온다. `cfg(..)`와 `allow(..)`, `expect(..)`는 토큰 둘이라 여기 걸리지 않는다
     (
-        $cfgs:tt
+        $kept:tt
         [
             #[$_1:tt] #[$_2:tt] #[$_3:tt] #[$_4:tt] #[$_5:tt] #[$_6:tt] #[$_7:tt] #[$_8:tt]
             $($rest:tt)*
         ]
         $($item:tt)*
     ) => {
-        $crate::__provide! { $cfgs [$($rest)*] $($item)* }
+        $crate::__provide! { $kept [$($rest)*] $($item)* }
     };
-    ($cfgs:tt [#[$($other:tt)*] $($rest:tt)*] $($item:tt)*) => {
-        $crate::__provide! { $cfgs [$($rest)*] $($item)* }
+    ($kept:tt [#[$($other:tt)*] $($rest:tt)*] $($item:tt)*) => {
+        $crate::__provide! { $kept [$($rest)*] $($item)* }
     };
 }
 
-/// 매크로가 펼친 코드가 쓰는 경로. `no_std` crate에는 `::std`가 없어 이 crate를 거친다. 직접 쓰지 않는다.
+/// 매크로가 펼친 코드가 쓰는 경로. `no_std` crate에는 `::std`가 없고 prelude가 없는 모듈에는 `Clone`이 없어
+/// 이 crate를 거친다. 직접 쓰지 않는다.
 #[doc(hidden)]
 pub mod __private {
-    pub use std::sync::Arc;
+    pub use std::{clone::Clone, sync::Arc};
 }
 
 /// README의 예를 문서 시험으로 컴파일하고 돌린다.

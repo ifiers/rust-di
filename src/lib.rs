@@ -24,12 +24,10 @@
 //! }
 //!
 //! impl Greeter {
-//!     // 이렇게 쓴다: 필요한 포트가 시그니처에 보인다.
+//!     // 필요한 포트가 시그니처에 보인다.
 //!     fn new(clock: Arc<dyn Clock>) -> Self {
 //!         Self { clock }
 //!     }
-//!
-//!     // 이렇게 쓰지 않는다: fn new(container: &impl di::Provide<dyn Clock>) -> Self
 //! }
 //! ```
 
